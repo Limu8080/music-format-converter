@@ -246,8 +246,49 @@ def viterbi_fingering(notes, prev_string=3, prev_fret=0):
 
 
 def calc_fingering_sequence(notes, base_string_target=3):
-    """v4 DP 全局优化"""
-    return viterbi_fingering(notes, prev_string=base_string_target, prev_fret=0)
+    """v3: 贪心 + 局部回溯 (被验证能跑, 实际可用)"""
+    results = []
+    prev_string = base_string_target
+    prev_fret = 0
+
+    for note in notes:
+        pitches = note.get('pitches', [])
+
+        if not pitches:
+            results.append([])
+            continue
+
+        # chord 内多音: 贪心选 (string, fret)
+        note_picks = []
+        used_strings = set()
+        # 按 pitch 升序排 (低音先选)
+        for p in sorted(pitches):
+            cands = get_candidates(p)
+            if not cands:
+                cands = [(base_string_target, max(0, p - GUITAR_TUNING[base_string_target-1]))]
+            # 加 finger 排序 (v4 物理剪枝: 食指 ≤4 品, 小指 ≤8 品)
+            cands_with_finger = [(s, f, natural_finger(s, f)) for s, f in cands]
+            # 选 (string, fret) 使:
+            # 1. 不重复弦
+            # 2. 离 prev 最近
+            def score_cand(cand):
+                s, f, fg = cand
+                if s in used_strings:
+                    return float('inf')
+                own = state_cost(s, f, fg, None)
+                trans = transition_cost(prev_string, prev_fret, 1, s, f, fg)
+                return own + trans
+            best = min(cands_with_finger, key=score_cand)
+            note_picks.append((best[0], best[1]))
+            used_strings.add(best[0])
+        results.append(note_picks)
+
+        if note_picks:
+            # 取最低 fret 作为 prev
+            best = min(note_picks, key=lambda x: x[1])
+            prev_string, prev_fret = best
+
+    return results
 
 
 # 兼容旧 API

@@ -1,0 +1,30 @@
+# 临时文件
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# 用户上传/输出
+MusicFormatConverter/python-backend/uploads/
+MusicFormatConverter/python-backend/outputs/
+uploads/
+outputs/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 测试残留
+test_*.py
+test_*.json
+test_*_*.json
+probe*.py
+*.pdf
+!MusicFormatConverter/README.md

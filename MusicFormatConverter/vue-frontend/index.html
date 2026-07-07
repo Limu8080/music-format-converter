@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MusicFormatConverter - MIDI转乐谱</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Microsoft YaHei', sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 40px 20px;
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 20px;
+      padding: 40px;
+      box-shadow: 0 25px 80px rgba(0,0,0,0.3);
+    }
+    .header { text-align: center; margin-bottom: 30px; }
+    .header h1 { font-size: 28px; color: #333; margin-bottom: 10px; }
+    .header p { color: #666; font-size: 14px; }
+    .status-bar {
+      display: flex; justify-content: space-between;
+      align-items: center; padding: 12px 16px;
+      background: #f8f9fa; border-radius: 8px; margin-bottom: 24px;
+      font-size: 13px;
+    }
+    .status-ok { color: #28a745; font-weight: bold; }
+    .status-err { color: #dc3545; font-weight: bold; }
+    .section { margin-bottom: 25px; }
+    .section-title { font-size: 16px; font-weight: bold; margin-bottom: 10px; color: #333; }
+    .upload-zone {
+      border: 2px dashed #cbd5e0; border-radius: 12px;
+      padding: 40px; text-align: center; cursor: pointer;
+      transition: all 0.3s; background: #fafbfc;
+    }
+    .upload-zone:hover { border-color: #667eea; background: #f0f4ff; }
+    .upload-zone.has-file { border-color: #28a745; background: #f0fff4; }
+    .upload-icon { font-size: 48px; color: #a0aec0; }
+    .upload-text { margin-top: 12px; color: #4a5568; }
+    .upload-hint { font-size: 12px; color: #a0aec0; margin-top: 6px; }
+    .format-options {
+      display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap;
+    }
+    .format-btn {
+      padding: 12px 24px; border: 2px solid #e2e8f0;
+      border-radius: 8px; background: white; cursor: pointer;
+      transition: all 0.2s; font-weight: bold; color: #4a5568;
+    }
+    .format-btn.active { border-color: #667eea; color: #667eea; background: #f0f4ff; }
+    .format-btn:hover { border-color: #a0aec0; }
+    .format-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .convert-btn {
+      width: 100%; padding: 14px; margin-top: 20px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white; border: none; border-radius: 8px;
+      font-size: 16px; font-weight: bold; cursor: pointer;
+      transition: all 0.3s;
+    }
+    .convert-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(102,126,234,0.4); }
+    .convert-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .progress-bar {
+      margin-top: 20px; padding: 16px;
+      background: #fff3cd; border-radius: 8px; color: #856404;
+      display: flex; align-items: center; gap: 12px;
+    }
+    .result-zone {
+      margin-top: 24px; padding: 20px;
+      background: #d4edda; border-radius: 8px; color: #155724;
+    }
+    .result-zone h3 { margin-bottom: 12px; }
+    .download-btn {
+      display: inline-block; padding: 8px 16px;
+      background: #28a745; color: white; text-decoration: none;
+      border-radius: 6px; margin-right: 8px; margin-top: 6px;
+      font-weight: bold;
+    }
+    .download-btn:hover { background: #218838; }
+    .error-zone {
+      margin-top: 24px; padding: 16px;
+      background: #f8d7da; border-radius: 8px; color: #721c24;
+    }
+    .api-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 0; border-bottom: 1px solid #f0f0f0;
+    }
+    .api-row:last-child { border-bottom: none; }
+    .api-method {
+      display: inline-block; padding: 2px 8px;
+      background: #28a745; color: white; border-radius: 4px;
+      font-size: 11px; font-weight: bold; margin-right: 8px;
+    }
+    .api-method.POST { background: #ffc107; color: #333; }
+    .api-path { font-family: monospace; color: #495057; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="container">
+      <div class="header">
+        <h1>🎸 MusicFormatConverter</h1>
+        <p>MIDI → 五线谱 + 六线谱</p>
+      </div>
+
+      <div class="status-bar">
+        <div>
+          <span>后端：</span>
+          <span :class="health.musescore_found ? 'status-ok' : 'status-err'">
+            {{ health.musescore_found ? '✓ 已就绪' : '✗ 未找到' }}
+          </span>
+          <span style="margin-left: 12px; color: #888; font-size: 11px;">
+            {{ health.musescore_path }}
+          </span>
+        </div>
+        <div>
+          <span>模板：</span>
+          <span :class="health.template_exists ? 'status-ok' : 'status-err'">
+            {{ health.template_exists ? '✓' : '✗' }}
+          </span>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">📂 选择 MIDI 文件</div>
+        <div class="upload-zone" :class="{ 'has-file': file }"
+             @click="$refs.fileInput.click()"
+             @dragover.prevent @drop.prevent="onDrop">
+          <div class="upload-icon">{{ file ? '🎵' : '📁' }}</div>
+          <div class="upload-text">
+            {{ file ? file.name : '点击选择 或 拖拽 MIDI 文件' }}
+          </div>
+          <div class="upload-hint">支持 .mid / .midi 格式</div>
+        </div>
+        <input type="file" ref="fileInput" accept=".mid,.midi" style="display:none" @change="onFileChange">
+      </div>
+
+      <div class="section">
+        <div class="section-title">📄 输出格式</div>
+        <div class="format-options">
+          <button class="format-btn" :class="{ 'active': targetFormat === 'pdf' }"
+                  @click="targetFormat = 'pdf'" :disabled="loading">PDF 文档</button>
+          <button class="format-btn" :class="{ 'active': targetFormat === 'png' }"
+                  @click="targetFormat = 'png'" :disabled="loading">PNG 图片</button>
+          <button class="format-btn" :class="{ 'active': targetFormat === 'mscx' }"
+                  @click="targetFormat = 'mscx'" :disabled="loading">MSCX 源文件</button>
+        </div>
+
+        <button class="convert-btn" :disabled="!file || loading" @click="convert">
+          {{ loading ? '转换中...' : '🎸 转换为六线谱' }}
+        </button>
+      </div>
+
+      <div v-if="loading" class="progress-bar">
+        <span>⏳</span>
+        <span>{{ progressText }}</span>
+      </div>
+
+      <div v-if="result" class="result-zone">
+        <h3>✓ 转换成功</h3>
+        <p style="margin-bottom: 8px;">
+          共 <strong>{{ result.note_count }}</strong> 个音符，文件 ID: <code>{{ result.file_id }}</code>
+        </p>
+        <p>可用格式：{{ result.formats_available.join(', ') }}</p>
+        <div style="margin-top: 12px;">
+          <a v-for="fmt in result.formats_available" :key="fmt"
+             :href="'/download/' + result.file_id + (fmt !== 'mscx' ? '?format=' + fmt : '')"
+             class="download-btn" target="_blank">
+            下载 {{ fmt.toUpperCase() }}
+          </a>
+        </div>
+      </div>
+
+      <div v-if="error" class="error-zone">
+        <strong>转换失败</strong>
+        <p style="margin-top: 8px;">{{ error }}</p>
+      </div>
+
+      <div class="section" style="margin-top: 32px;">
+        <div class="section-title">📡 API 接口</div>
+        <div class="api-row">
+          <div>
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/health</span>
+          </div>
+          <a :href="apiBase + '/health'" target="_blank">查看 →</a>
+        </div>
+        <div class="api-row">
+          <div>
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/convert-guitar (file, target_format)</span>
+          </div>
+          <span style="font-size: 12px; color: #888;">MIDI → 六线谱</span>
+        </div>
+        <div class="api-row">
+          <div>
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/convert (file, target_format)</span>
+          </div>
+          <span style="font-size: 12px; color: #888;">MIDI → 标准五线谱</span>
+        </div>
+        <div class="api-row">
+          <div>
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/download/{file_id}</span>
+          </div>
+          <span style="font-size: 12px; color: #888;">下载转换结果</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const { createApp, ref, onMounted } = Vue;
+
+    createApp({
+      setup() {
+        const apiBase = ref('http://localhost:8001');
+        const health = ref({});
+        const file = ref(null);
+        const targetFormat = ref('pdf');
+        const loading = ref(false);
+        const progressText = ref('');
+        const result = ref(null);
+        const error = ref(null);
+
+        const checkHealth = async () => {
+          try {
+            const r = await fetch(apiBase.value + '/health');
+            health.value = await r.json();
+          } catch (e) {
+            health.value = { musescore_found: false, error: String(e) };
+          }
+        };
+
+        const onFileChange = (e) => {
+          if (e.target.files && e.target.files[0]) {
+            file.value = e.target.files[0];
+            result.value = null;
+            error.value = null;
+          }
+        };
+
+        const onDrop = (e) => {
+          if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+            file.value = e.dataTransfer.files[0];
+            result.value = null;
+            error.value = null;
+          }
+        };
+
+        const convert = async () => {
+          if (!file.value) return;
+          loading.value = true;
+          progressText.value = '上传 MIDI 并解析...';
+          error.value = null;
+          result.value = null;
+
+          try {
+            const fd = new FormData();
+            fd.append('file', file.value);
+            fd.append('target_format', targetFormat.value);
+
+            progressText.value = '转换中...';
+            const r = await fetch(apiBase.value + '/convert-guitar', {
+              method: 'POST',
+              body: fd
+            });
+
+            const data = await r.json();
+            if (data.success) {
+              result.value = data;
+              progressText.value = '完成';
+            } else {
+              error.value = data.detail || JSON.stringify(data);
+            }
+          } catch (e) {
+            error.value = String(e);
+          } finally {
+            loading.value = false;
+          }
+        };
+
+        onMounted(() => {
+          checkHealth();
+        });
+
+        return {
+          apiBase, health, file, targetFormat, loading, progressText,
+          result, error,
+          onFileChange, onDrop, convert
+        };
+      }
+    }).mount('#app');
+  </script>
+</body>
+</html>

@@ -244,8 +244,15 @@ def calc_fingering_v2(notes, base_string_target=3):
 calc_fingering_sequence.__defaults__ = (3,)
 
 
-def make_chord_or_rest_xml(pitches, duration_type, is_staff2, fingering=None, is_tied=False, velocity=80):
-    """生成 Chord 或 Rest 的 XML（带 velocity）"""
+def make_chord_or_rest_xml(pitches, duration_type, is_staff2, fingering=None,
+                              is_tied=False, velocity=80, is_first_chord_note=False):
+    """生成 Chord 或 Rest 的 XML
+
+    v3.1 改进:
+    - velocity 属性不再每音都标（避免谱面 mf 泛滥）
+    - dynamic 文字只标在 chord 第一个音前（is_first_chord_note=True 时）
+    - 默认 MuseScore 会根据 velocity 自动渲染力度记号
+    """
     # rest
     if not pitches:
         if is_staff2:
@@ -282,8 +289,8 @@ def make_chord_or_rest_xml(pitches, duration_type, is_staff2, fingering=None, is
             dynamic = d
             break
 
-    velocity_attr = f' dynamics="{velocity}.00"' if velocity and velocity != 80 else ''
-
+    # v3.1: 不再每音标 velocity attribute（MuseScore 会自己渲染）
+    # 只有 chord 第一个音标 dynamic 文字
     notes_xml = []
     if is_staff2 and fingering:
         for pitch, (string_num, fret_num) in zip(pitches, fingering):
@@ -306,13 +313,13 @@ def make_chord_or_rest_xml(pitches, duration_type, is_staff2, fingering=None, is
                 f'          <pitch>{pitch}</pitch>\n'
                 f'          <tpc>{pitch_to_tpc(pitch)}</tpc>\n'
                 f'          {tied_xml}\n'
-                f'          {velocity_attr}\n'
                 f'          <velocity>80</velocity>\n'
                 f'          </Note>'
             )
 
+    # v3.1: dynamic 文字只在 chord 第一个音（is_first_chord_note=True）且 staff1 时标
     dynamics_xml = ""
-    if dynamic and not is_staff2:
+    if dynamic and is_first_chord_note and not is_staff2:
         dynamics_xml = f'\n          <StaffText><text>{dynamic}</text></StaffText>'
     elif dynamic and is_staff2:
         dynamics_xml = f""
@@ -345,13 +352,25 @@ class TabMscxBuilder:
                 "            </TimeSig>\n"
             )
 
+        # v3.1: 计算 chord 第一个音的索引
+        first_chord_indices = set()
+        first_chord_idx = 0
+        for i, (pitches, dur_type) in enumerate(chord_groups):
+            if pitches:  # 跳过 rest
+                first_chord_indices.add(i)
+                first_chord_idx = i
+                break
+
         items_xml_parts = []
         for i, (pitches, dur_type) in enumerate(chord_groups):
             fing = fingerings[i] if (fingerings and i < len(fingerings)) else None
             is_tied = has_ties[i] if has_ties else False
             vel = velocities[i] if velocities and i < len(velocities) else 80
+            is_first = (i in first_chord_indices)
             items_xml_parts.append(
-                make_chord_or_rest_xml(pitches, dur_type, is_staff2, fing, is_tied=is_tied, velocity=vel)
+                make_chord_or_rest_xml(pitches, dur_type, is_staff2, fing,
+                                       is_tied=is_tied, velocity=vel,
+                                       is_first_chord_note=is_first)
             )
 
         items_xml = '\n'.join(items_xml_parts)

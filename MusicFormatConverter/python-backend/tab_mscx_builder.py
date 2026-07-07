@@ -266,12 +266,12 @@ def make_chord_or_rest_xml(pitches: List[int],
                 f"            </Rest>"
             )
 
-    # velocity -> dynamics mapping (MuseScore)
-    # 0-31: ppp, 32-47: pp, 48-63: p, 64-79: mp, 80-95: mf, 96-111: f, 112-127: ff
+    # velocity -> dynamics mapping (MuseScore, MIDI 标准)
+    # 0-15: pppp, 16-31: ppp, 32-47: pp, 48-63: p, 64-79: mp, 80-95: mf, 96-111: f, 112-127: ff
     dyn_map = {
-        (0, 32): 'pppp', (32, 48): 'ppp', (48, 64): 'pp', (64, 80): 'p',
-        (80, 96): 'mp', (96, 112): 'mf', (112, 128): 'f', (128, 144): 'ff',
-        (144, 256): 'fff'
+        (0, 16): 'pppp', (16, 32): 'ppp', (32, 48): 'pp', (48, 64): 'p',
+        (64, 80): 'mp', (80, 96): 'mf', (96, 112): 'f', (112, 128): 'ff',
+        (128, 256): 'fff'
     }
     if velocity is None:
         velocity = 80

@@ -28,3 +28,4 @@ test_*_*.json
 probe*.py
 *.pdf
 !MusicFormatConverter/README.md
+"musescore-source/"  
